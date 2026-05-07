@@ -1,0 +1,79 @@
+services:
+
+  fundee-proxy:
+    image: 'jc21/nginx-proxy-manager:latest'
+    restart: on-failure:5
+    container_name: fundee-proxy
+    environment:
+      TZ: "Asia/Bangkok"
+      DISABLE_IPV6: 'true'
+    ports:
+      - '80:80'
+      - '81:81'
+      - '443:443'
+    volumes:
+      - ./proxy-data:/data
+      - ./letsencrypt:/etc/letsencrypt
+    networks:
+      - frontier-network   
+      - backtier-network   
+      - cloudflared-net
+
+  fundee-fe:
+    build: 
+      context: ../Fundee-front-end
+      dockerfile: Dockerfile
+    image: fundee-fe-image:latest
+    container_name: fundee-fe
+    # ports:
+    #   - "80:80"
+    restart: on-failure:5
+    networks:
+      - frontier-network
+
+  fundee-api:
+    build: 
+      context: ../Fundee-Back-end
+      dockerfile: Dockerfile
+    image: fundee-api-image:latest
+    container_name: fundee-api
+    # ports:
+    #   - "8080:8080"
+    env_file:
+      - ./configs/be/.env
+    depends_on:
+      - fundee-db
+    restart: on-failure:5
+    networks:
+      - backtier-network
+    volumes:
+      - /var/www/uploads:/var/www/uploads
+      - ./firebase-credentials.json:/app/firebase-credentials.json:ro
+
+  fundee-db:
+    build: 
+      context: ../Fundee-database
+      dockerfile: Dockerfile
+    image: fundee-db-image:latest
+    container_name: fundee-db
+    env_file:
+      - ./configs/db/.env
+    
+    volumes:
+      - db_data:/var/lib/mysql
+    ports:
+      - "3307:3306"
+    restart: on-failure:5
+    networks:
+      - backtier-network
+
+volumes:
+  db_data:
+
+networks:
+  backtier-network:
+    driver: bridge
+  frontier-network:
+    driver: bridge
+  cloudflared-net:
+    external: true
